@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intro film v2</title>
+<style>
+@font-face{font-family:'Serif';src:url('node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2') format('woff2');}
+@font-face{font-family:'Serif';font-style:italic;src:url('node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2') format('woff2');}
+@font-face{font-family:'Sans';font-weight:300;src:url('node_modules/@fontsource/inter/files/inter-latin-300-normal.woff2') format('woff2');}
+@font-face{font-family:'Sans';font-weight:500;src:url('node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2') format('woff2');}
+@font-face{font-family:'Mono';src:url('node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2');}
+:root{--ink:#f6f0e6;--dim:#d8d0c3;--mute:#b3ab9e;--acc:#f5aa45;}
+html,body{margin:0;background:#000;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:#050506;transform-origin:0 0}
+#cam{position:absolute;inset:0}
+#plate{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
+#shade{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.2) 0%,rgba(0,0,0,.45) 60%,rgba(0,0,0,.85) 100%)}
+#fx{position:absolute;inset:0}
+#leak{position:absolute;inset:-20%;mix-blend-mode:screen;opacity:0;
+  background:radial-gradient(ellipse at 30% 40%,rgba(255,170,70,.9),rgba(255,120,40,.35) 35%,rgba(0,0,0,0) 65%)}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:screen}
+.bar{position:absolute;left:0;right:0;height:118px;background:#000;z-index:10}
+.el{position:absolute;left:0;right:0;top:540px;text-align:center;white-space:nowrap;display:none;will-change:transform,opacity,filter;
+  text-shadow:0 2px 30px rgba(0,0,0,.85),0 0 80px rgba(0,0,0,.6)}
+.big{font-family:'Serif',serif;font-size:164px;line-height:1;color:var(--ink);letter-spacing:-.01em}
+.mid{font-family:'Serif',serif;font-size:108px;line-height:1.05;color:var(--ink)}
+.ans{font-family:'Serif',serif;font-style:italic;font-size:96px;color:var(--ink)}
+.label{font-family:'Mono',monospace;font-size:26px;letter-spacing:.34em;color:var(--mute);text-transform:uppercase}
+.sub{font-family:'Sans',sans-serif;font-weight:300;font-size:44px;color:var(--dim)}
+.list{font-family:'Sans',sans-serif;font-weight:300;font-size:48px;color:var(--ink)}
+.num{font-family:'Inter Display','Inter',sans-serif;font-weight:500;font-size:220px;letter-spacing:-.03em;color:var(--acc);font-variant-numeric:tabular-nums}
+.name{font-family:'Sans',sans-serif;font-weight:500;font-size:48px;letter-spacing:.42em;color:var(--ink)}
+.n{color:var(--acc);font-weight:500}
+.facts{display:inline-flex;align-items:center;gap:48px;font-family:'Sans',sans-serif;font-weight:300;font-size:38px;color:var(--ink)}
+.facts i{display:block;width:2px;height:44px;background:rgba(245,170,69,.6)}
+.facts span{display:inline-block}
+.strike{position:relative;display:inline-block}
+.strike .line{position:absolute;left:-3%;top:55%;height:8px;width:0;background:var(--acc);border-radius:4px;box-shadow:0 0 24px rgba(245,170,69,.9)}
+.cursor{display:inline-block;width:.6em;height:1em;background:var(--acc);vertical-align:-.15em;margin-left:.1em}
+.ch{display:inline-block;white-space:pre}
+.sweep{background:linear-gradient(100deg,var(--ink) 40%,#fff6dc 50%,var(--ink) 60%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cam">
+    <img id="plate" alt="">
+    <div id="shade"></div>
+    <canvas id="fx" width="1920" height="1080"></canvas>
+  </div>
+  <div id="leak"></div>
+  <div id="flash"></div>
+  <div class="bar" style="top:0"></div>
+  <div class="bar" style="bottom:0"></div>
+</div>
+<script>
+const DURATION = 79, FPS = 30;
+// Footage plates (Kling 3 Pro), pre-timed by prep_plates.sh to exactly (t1 - t0) seconds at 30 fps.
+const SHOTS = [
+  {id:1, t0:0.0,  t1:7.4,  z:[1.00,1.10]},
+  {id:2, t0:7.9,  t1:15.8, z:[1.12,1.00]},
+  {id:3, t0:15.95,t1:23.95,z:[1.00,1.08]},
+  {id:4, t0:23.95,t1:31.35,z:[1.00,1.10]},
+  {id:5, t0:31.35,t1:38.15,z:[1.06,1.00]},
+  {id:6, t0:38.15,t1:45.6, z:[1.00,1.10]},
+  {id:7, t0:45.7, t1:54.0, z:[1.00,1.12]},
+  {id:8, t0:54.3, t1:60.5, z:[1.00,1.06]},
+];
+const IMPACTS = [1.2, 8.4, 12.0, 15.95, 17.7, 23.95, 25.8, 31.35, 32.9, 38.15, 39.6, 45.7, 50.4, 60.6, 75.0];
+const LEAKS = [0.0, 7.9, 15.95, 23.95, 31.35, 38.15, 45.7, 54.3, 60.6, 70.4];
+
+const F = (...xs) => '<div class="facts">' + xs.map(x => `<span>${x}</span>`).join('<i></i>') + '</div>';
+const S = (txt) => `<span class="strike">${txt}<span class="line"></span></span>`;
+const T = [
+  {t0:0.6, t1:7.3, c:'label', y:-250, html:'January 2018 · Guwahati', fx:'type'},
+  {t0:1.2, t1:7.3, c:'big',   y:-90,  html:'Two days&rsquo; notice.', fx:'letters', push:1},
+  {t0:3.3, t1:7.3, c:'sub',   y:50,   html:'To open BYJU&rsquo;S in the Northeast. From zero.', fx:'rise'},
+  {t0:5.0, t1:7.3, c:'sub',   y:120,  html:'Only <b class="n">5</b> people would relocate.', fx:'rise'},
+
+  {t0:8.0,  t1:15.6, c:'label', y:-250, html:'September 2015 · Delhi', fx:'type'},
+  {t0:8.4,  t1:11.8, c:'big',   y:-60,  html:'One seller.', fx:'letters', push:1},
+  {t0:9.7,  t1:11.8, c:'sub',   y:80,   html:'The only one in Delhi test prep, for three months.', fx:'rise'},
+  {t0:12.0, t1:15.6, c:'num',   y:-80,  html:'#1', fx:'punch', push:1},
+  {t0:12.6, t1:15.6, c:'sub',   y:70,   html:'on a floor of <b class="n">300</b> sellers.', fx:'rise'},
+  {t0:13.6, t1:15.6, c:'sub',   y:140,  html:'<b class="n">₹1.5 Cr</b> in sales in year one. First on the floor to be promoted.', fx:'rise'},
+
+  {t0:16.0, t1:23.8, c:'label', y:-270, html:'2018 · The Northeast', fx:'type'},
+  {t0:16.0, t1:23.8, c:'big',   y:-140, html:S('No team.'), fx:'cut', strikeAt:17.7},
+  {t0:18.1, t1:23.8, c:'ans',   y:-5,   html:'So he built one.', fx:'rise'},
+  {t0:19.0, t1:23.8, c:'',      y:130,  html:F('<b class="n">30</b> reps, all direct reports','<b class="n">10</b> cities from one hub','<b class="n">₹10 Cr+</b> in 9 months'), fx:'stagger'},
+  {t0:20.7, t1:23.8, c:'sub',   y:225,  html:'His hub-and-spoke model went national.', fx:'rise'},
+
+  {t0:24.0, t1:31.2, c:'label', y:-270, html:'2020 · Lockdown', fx:'type'},
+  {t0:24.0, t1:31.2, c:'big',   y:-140, html:S('No contact.'), fx:'cut', strikeAt:25.8},
+  {t0:24.5, t1:25.8, c:'sub',   y:-20,  html:'<b class="n">₹25 Cr</b> in deals frozen on paper.', fx:'rise'},
+  {t0:26.1, t1:31.2, c:'ans',   y:-5,   html:'So he took it digital.', fx:'rise'},
+  {t0:26.9, t1:31.2, c:'',      y:130,  html:F('<b class="n">~90%</b> recovered','<b class="n">0 → 70%</b> paperless in 6 months','<b class="n">20 → 50</b> cities'), fx:'stagger'},
+
+  {t0:31.4, t1:38.0, c:'label', y:-270, html:'2021 · TL Pay', fx:'type'},
+  {t0:31.4, t1:38.0, c:'big',   y:-140, html:S('No product manager.'), fx:'cut', strikeAt:32.9},
+  {t0:33.2, t1:38.0, c:'ans',   y:-5,   html:'So he built the product.', fx:'rise'},
+  {t0:33.9, t1:38.0, c:'',      y:130,  html:F('Loan processing <b class="n">30 → 8</b> min','<b class="n">10,000</b> sales hours freed a month','<b class="n">2 lakh+</b> downloads'), fx:'stagger'},
+
+  {t0:38.2, t1:45.4, c:'label', y:-270, html:'2023 · Liquidity crunch', fx:'type'},
+  {t0:38.2, t1:45.4, c:'big',   y:-140, html:S('No cash.'), fx:'cut', strikeAt:39.6},
+  {t0:40.1, t1:45.4, c:'ans',   y:-5,   html:'So he stayed.', fx:'rise'},
+  {t0:41.4, t1:45.4, c:'',      y:130,  html:F('<b class="n">20+</b> vendors renegotiated','<b class="n">₹15 Cr</b> in concessions','<b class="n">4</b> departments led'), fx:'stagger'},
+
+  {t0:45.8, t1:53.8, c:'label', y:-270, html:'2019 → 2023 · The engine he built', fx:'type'},
+  {t0:46.0, t1:50.2, c:'num',   y:-80,  html:'', fx:'count', count:{a:5e6, b:1.5e9, s:46.5, e:49.2, f:'inr', log:1}},
+  {t0:46.4, t1:50.2, c:'sub',   y:75,   html:'a month. From a pilot to <b class="n">35–40%</b> of BYJU&rsquo;S India sales.', fx:'rise'},
+  {t0:50.4, t1:53.8, c:'num',   y:-80,  html:'', fx:'count', count:{a:0, b:600000, s:50.6, e:52.2, f:'in'}},
+  {t0:50.9, t1:53.8, c:'sub',   y:75,   html:'families who could pay for learning over time.', fx:'rise'},
+  {t0:51.9, t1:53.8, c:'sub',   y:145,  html:'Team: <b class="n">10 → 300</b>.', fx:'rise'},
+
+  {t0:54.5, t1:57.5, c:'label', y:-200, html:'2024 · ISB', fx:'type'},
+  {t0:54.7, t1:57.5, c:'mid',   y:-20,  html:'<i>Then he went back to school.</i>', fx:'letters', push:1},
+  {t0:57.7, t1:60.4, c:'label', y:-200, html:'2025 · Nihilent', fx:'type'},
+  {t0:57.9, t1:60.4, c:'mid',   y:-20,  html:'The Chairman hired him out of it.', fx:'letters', push:1},
+
+  {t0:60.6, t1:66.9, c:'label', y:-300, html:'Now', fx:'type'},
+  {t0:60.6, t1:66.9, c:'list',  y:-170, html:'Chief of Staff, Chairman&rsquo;s and CEO&rsquo;s Office.', fx:'rise'},
+  {t0:62.0, t1:66.9, c:'list',  y:-70,  html:'Took the company into Anthropic&rsquo;s and OpenAI&rsquo;s partner programs.', fx:'rise'},
+  {t0:63.4, t1:66.9, c:'list',  y:30,   html:'Launched an AI offering: <b class="n">$2M</b> pipeline, <b class="n">$500K</b> closed.', fx:'rise'},
+  {t0:64.8, t1:66.9, c:'list',  y:130,  html:'Took a consumer AI app from <b class="n">0</b> to <b class="n">30,000</b> installs.', fx:'rise'},
+  {t0:67.1, t1:70.2, c:'mid',   y:-10,  html:'Still building what&rsquo;s missing.', fx:'letters', push:1},
+
+  {t0:70.6, t1:74.6, c:'mid',   y:-150, html:'That&rsquo;s the story.', fx:'rise'},
+  {t0:71.9, t1:74.6, c:'sub',   y:-20,  html:'The numbers are in the résumé.', fx:'rise'},
+  {t0:73.1, t1:74.6, c:'ans',   y:90,   html:'<span style="color:var(--acc)">Ask for it.</span>', fx:'punch'},
+  {t0:75.0, t1:78.6, c:'name sweep', y:-30, html:'RITACHIT MUKHERJEE', fx:'rise', sweep:[75.4,77.4]},
+  {t0:75.8, t1:78.6, c:'label', y:50,   html:'linkedin.com/in/ritachit-mukherjee', fx:'type'},
+];
+
+// ---------------------------------------------------------------
+const clamp = x => Math.max(0, Math.min(1, x));
+const eo = x => 1 - Math.pow(1 - x, 3), ei = x => x * x * x;
+const eio = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;
+const eb = x => { const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }; // easeOutBack
+const fmt = {
+  inr: v => v < 1e7 ? '₹' + Math.round(v / 1e5) + ' L' : '₹' + Math.round(v / 1e7) + ' Cr',
+  in:  v => (Math.round(v / 1000) * 1000).toLocaleString('en-IN'),
+};
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cam = $('cam'), plate = $('plate'), leak = $('leak'), flash = $('flash');
+const fx = $('fx').getContext('2d');
+
+T.forEach(e => {
+  const d = document.createElement('div');
+  d.className = 'el ' + e.c;
+  if (e.fx === 'letters') {
+    const tmp = document.createElement('div'); tmp.innerHTML = e.html;
+    const wrapI = /<i>/.test(e.html);
+    d.innerHTML = (wrapI ? '<i>' : '') + [...tmp.textContent].map(ch => `<span class="ch">${ch}</span>`).join('') + (wrapI ? '</i>' : '');
+  } else if (e.fx === 'type') {
+    const tmp = document.createElement('div'); tmp.innerHTML = e.html; e.text = tmp.textContent;
+  } else d.innerHTML = e.html;
+  stage.insertBefore(d, leak); e.d = d;
+  e.chars = d.querySelectorAll('.ch'); e.kids = d.querySelectorAll('.facts span, .facts i'); e.line = d.querySelector('.line');
+});
+
+// deterministic pseudo-random
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// network graph for the "Now" section (60.6 - 70.2)
+const NODES = Array.from({length: 70}, (_, i) => ({x: 160 + rnd(i) * 1600, y: 170 + rnd(i + 99) * 740, b: rnd(i + 7) * 2.2}));
+function drawNetwork(t) {
+  const p = clamp((t - 60.4) / 3.2), fade = 1 - clamp((t - 69.6) / 0.6);
+  if (p <= 0 || fade <= 0) return;
+  fx.save(); fx.globalAlpha = fade;
+  NODES.forEach((a, i) => {
+    const ax = a.x + Math.sin(t * .4 + i) * 12, ay = a.y + Math.cos(t * .35 + i) * 10;
+    NODES.forEach((b, j) => {
+      if (j <= i) return;
+      const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > 260) return;
+      const k = clamp(p * 1.6 - (a.b + b.b) / 6);
+      if (k <= 0) return;
+      const bx = b.x + Math.sin(t * .4 + j) * 12, by = b.y + Math.cos(t * .35 + j) * 10;
+      fx.strokeStyle = `rgba(245,170,69,${0.38 * k * (1 - d / 260)})`; fx.lineWidth = 1.4;
+      fx.beginPath(); fx.moveTo(ax, ay); fx.lineTo(ax + (bx - ax) * k, ay + (by - ay) * k); fx.stroke();
+    });
+    const s = clamp(p * 2 - a.b / 2.2);
+    fx.fillStyle = `rgba(255,214,150,${0.75 * s})`; fx.beginPath(); fx.arc(ax, ay, 2.6 * s, 0, 7); fx.fill();
+  });
+  fx.restore();
+}
+// drifting dust particles over everything (subtle depth)
+function drawDust(t) {
+  for (let i = 0; i < 70; i++) {
+    const x = (rnd(i) * 1920 + t * (8 + rnd(i + 3) * 22)) % 1920, y = (rnd(i + 50) * 1080 - t * (4 + rnd(i + 9) * 10) + 1080 * 4) % 1080;
+    const a = 0.08 + 0.18 * (0.5 + 0.5 * Math.sin(t * 1.3 + i));
+    fx.fillStyle = `rgba(255,220,170,${a})`; fx.beginPath(); fx.arc(x, y, 0.8 + rnd(i + 20) * 1.8, 0, 7); fx.fill();
+  }
+}
+
+let lastSrc = '';
+async function render(t) {
+  // --- plate ---
+  const sh = SHOTS.find(s => t >= s.t0 && t < s.t1);
+  if (sh) {
+    const n = Math.min(Math.floor((t - sh.t0) * FPS), Math.round((sh.t1 - sh.t0) * FPS) - 1) + 1;
+    const src = `plates/s${sh.id}/${String(n).padStart(4, '0')}.jpg`;
+    if (src !== lastSrc) { plate.src = src; lastSrc = src; try { await plate.decode(); } catch (e) {} }
+    const p = (t - sh.t0) / (sh.t1 - sh.t0);
+    const edge = Math.min(clamp((t - sh.t0) / 0.3), clamp((sh.t1 - t) / 0.3));
+    plate.style.opacity = eio(edge);
+    plate.style.transform = `scale(${sh.z[0] + (sh.z[1] - sh.z[0]) * eio(p)})`;
+    plate.style.filter = `brightness(${t > 54 && t < 60.6 ? 0.9 : 0.85}) saturate(1.08) contrast(1.06)`;
+  } else plate.style.opacity = 0;
+
+  // --- camera shake on impacts ---
+  let sx = 0, sy = 0, sr = 0;
+  for (const it of IMPACTS) if (t >= it && t < it + 0.6) {
+    const k = Math.exp(-(t - it) * 9) * 14;
+    sx += Math.sin((t - it) * 70) * k; sy += Math.cos((t - it) * 55) * k * .7; sr += Math.sin((t - it) * 40) * k * .02;
+  }
+  cam.style.transform = `translate(${sx}px,${sy}px) rotate(${sr}deg)`;
+
+  // --- light leaks + flash frames at cuts ---
+  let lk = 0, fl = 0;
+  for (const c of LEAKS) {
+    if (t >= c - 0.15 && t < c + 0.9) lk = Math.max(lk, Math.sin(clamp((t - c + 0.15) / 1.05) * Math.PI) * .55);
+    if (t >= c && t < c + 0.12) fl = Math.max(fl, (1 - (t - c) / 0.12) * .35);
+  }
+  leak.style.opacity = lk; leak.style.transform = `translateX(${(t % 7) * 40 - 120}px)`; flash.style.opacity = fl;
+
+  // --- canvas fx ---
+  fx.clearRect(0, 0, 1920, 1080); drawDust(t); drawNetwork(t);
+
+  // --- typography ---
+  for (const e of T) {
+    if (t < e.t0 || t > e.t1) { e.d.style.display = 'none'; continue; }
+    e.d.style.display = 'block';
+    const inD = e.fx === 'cut' ? 0.06 : 0.7, outD = 0.35;
+    const a = eo(clamp((t - e.t0) / inD)), o = 1 - ei(clamp((t - (e.t1 - outD)) / outD));
+    let dy = e.y + 45, op = a * o, blur = 0, sc = 1, tracking = null;
+    if (e.push) sc = 1 + 0.05 * eio(clamp((t - e.t0) / (e.t1 - e.t0)));
+    if (e.fx === 'rise' || e.fx === 'count') { dy += (1 - a) * 40; blur = (1 - a) * 12; }
+    if (e.fx === 'punch') { const pb = eb(clamp((t - e.t0) / 0.55)); sc *= 0.6 + 0.4 * pb; op = clamp((t - e.t0) / 0.12) * o; }
+    if (e.fx === 'cut') { sc *= 1 + 0.12 * (1 - eo(clamp((t - e.t0) / 0.45))); blur = 14 * (1 - eo(clamp((t - e.t0) / 0.25))); }
+    if (e.fx === 'letters') {
+      op = o;
+      e.chars.forEach((c, i) => {
+        const p = eo(clamp((t - e.t0 - i * 0.035) / 0.6));
+        c.style.opacity = p; c.style.transform = `translateY(${(1 - p) * 50}px) rotate(${(1 - p) * 6}deg)`; c.style.filter = `blur(${(1 - p) * 10}px)`;
+      });
+    }
+    if (e.fx === 'type') {
+      op = o;
+      const n = Math.floor((t - e.t0) / 0.032), done = n >= e.text.length;
+      e.d.innerHTML = e.text.slice(0, n) + ((!done || Math.floor(t * 2.2) % 2 === 0) ? '<span class="cursor"></span>' : '');
+    }
+    if (e.fx === 'stagger') {
+      op = o;
+      e.kids.forEach((k, i) => {
+        const p = eo(clamp((t - e.t0 - i * 0.14) / 0.6));
+        k.style.opacity = p; k.style.transform = `translateY(${(1 - p) * 30}px) scale(${0.9 + 0.1 * p})`;
+      });
+    }
+    if (e.fx === 'count') {
+      const c = e.count, p = eio(clamp((t - c.s) / (c.e - c.s)));
+      const v = c.log ? Math.exp(Math.log(c.a) + (Math.log(c.b) - Math.log(c.a)) * p) : c.a + (c.b - c.a) * p;
+      e.d.textContent = fmt[c.f](v);
+      if (t > c.e) sc *= 1 + 0.08 * Math.exp(-(t - c.e) * 6);   // landing punch
+    }
+    if (e.line) {
+      const p = eio(clamp((t - e.strikeAt) / 0.28));
+      e.line.style.width = (106 * p) + '%';
+      e.d.style.color = p > 0 ? `rgba(246,240,230,${1 - 0.55 * p})` : '';
+      // chromatic glitch right at the strike
+      const g = (t >= e.strikeAt && t < e.strikeAt + 0.4) ? Math.exp(-(t - e.strikeAt) * 10) * 12 : 0;
+      e.d.style.textShadow = g ? `${g}px 0 rgba(255,60,60,.8), ${-g}px 0 rgba(60,200,255,.8), 0 2px 30px rgba(0,0,0,.85)` : '';
+      if (g) dy += Math.sin(t * 120) * g * .5;
+    }
+    if (e.sweep) { const p = clamp((t - e.sweep[0]) / (e.sweep[1] - e.sweep[0])); e.d.style.backgroundPosition = `${100 - p * 100}% 0`; }
+    e.d.style.opacity = op;
+    e.d.style.filter = blur ? `blur(${blur}px)` : 'none';
+    e.d.style.transform = `translateY(calc(-50% + ${dy}px)) scale(${sc})`;
+  }
+}
+window.render = render; window.DURATION = DURATION;
+
+if (!navigator.webdriver) {
+  const fit = () => { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${s})`; };
+  addEventListener('resize', fit); fit(); render(0);
+  const audio = new Audio('assets/music.wav');
+  addEventListener('click', () => {
+    audio.currentTime = 0; audio.play().catch(() => {}); const start = performance.now();
+    const loop = async () => { const t = (performance.now() - start) / 1000; await render(Math.min(t, DURATION)); if (t < DURATION) requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  });
+}
+</script>
+</body>
+</html>
