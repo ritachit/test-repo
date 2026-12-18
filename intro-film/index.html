@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>No ___. So he built one.</title>
+<style>
+@font-face{font-family:'Serif';src:url('node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2') format('woff2');}
+@font-face{font-family:'Serif';font-style:italic;src:url('node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2') format('woff2');}
+@font-face{font-family:'Sans';font-weight:300;src:url('node_modules/@fontsource/inter/files/inter-latin-300-normal.woff2') format('woff2');}
+@font-face{font-family:'Sans';font-weight:500;src:url('node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2') format('woff2');}
+@font-face{font-family:'Sans';font-weight:700;src:url('node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2') format('woff2');}
+@font-face{font-family:'Mono';src:url('node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2');}
+:root{--ink:#f1ebe1;--dim:#b9b2a6;--mute:#7d776d;--acc:#f2a541;}
+html,body{margin:0;background:#000;overflow:hidden}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 45%,#16161a 0%,#0b0b0d 55%,#050506 100%);transform-origin:0 0}
+.glow{position:absolute;width:1400px;height:900px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(242,165,65,.10),rgba(242,165,65,0));pointer-events:none}
+.bar{position:absolute;left:0;right:0;height:120px;background:#000;z-index:10}
+.el{position:absolute;left:0;right:0;top:540px;text-align:center;white-space:nowrap;display:none;will-change:transform,opacity,filter}
+.big{font-family:'Serif','Inter',serif;font-size:150px;line-height:1;color:var(--ink);letter-spacing:-.01em}
+.mid{font-family:'Serif','Inter',serif;font-size:104px;line-height:1.05;color:var(--ink)}
+.ans{font-family:'Serif','Inter',serif;font-style:italic;font-size:92px;color:var(--ink)}
+.label{font-family:'Mono',monospace;font-size:26px;letter-spacing:.34em;color:#9a9386;text-transform:uppercase}
+.sub{font-family:'Sans','Inter',sans-serif;font-weight:300;font-size:44px;color:var(--dim)}
+.list{font-family:'Sans','Inter',sans-serif;font-weight:300;font-size:46px;color:var(--ink)}
+.num{font-family:'Inter Display','Inter',sans-serif;font-weight:500;font-size:200px;letter-spacing:-.03em;color:var(--acc);font-variant-numeric:tabular-nums}
+.name{font-family:'Sans','Inter',sans-serif;font-weight:500;font-size:44px;letter-spacing:.42em;color:var(--ink)}
+.n{color:var(--acc);font-weight:500}
+.facts{display:inline-flex;align-items:center;gap:48px;font-family:'Sans','Inter',sans-serif;font-weight:300;font-size:36px;color:var(--ink)}
+.facts i{display:block;width:1px;height:40px;background:#3a3732}
+.facts span{display:inline-block}
+.strike{position:relative;display:inline-block}
+.strike .line{position:absolute;left:-2%;top:54%;height:6px;width:0;background:var(--acc);border-radius:3px}
+.cursor{display:inline-block;width:.6em;height:1em;background:var(--mute);vertical-align:-.15em;margin-left:.1em}
+.ch{display:inline-block;white-space:pre}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow" id="glow"></div>
+  <div class="bar" style="top:0"></div>
+  <div class="bar" style="bottom:0"></div>
+</div>
+<script>
+// ---------------------------------------------------------------
+// TIMELINE (seconds). Every fact comes from Resume OS (Notion).
+// y = offset from vertical centre in px.
+// ---------------------------------------------------------------
+const DURATION = 79;
+const F = (...xs) => '<div class="facts">' + xs.map(x => `<span>${x}</span>`).join('<i></i>') + '</div>';
+const S = (txt) => `<span class="strike">${txt}<span class="line"></span></span>`;
+
+const T = [
+  // 1. COLD OPEN: the best moment first
+  {t0:0.6, t1:7.3, c:'label', y:-250, html:'January 2018 · Guwahati', fx:'type'},
+  {t0:1.2, t1:7.3, c:'big',   y:-90,  html:'Two days&rsquo; notice.', fx:'letters', push:1},
+  {t0:3.3, t1:7.3, c:'sub',   y:50,   html:'To open BYJU&rsquo;S in the Northeast. From zero.', fx:'rise'},
+  {t0:5.0, t1:7.3, c:'sub',   y:120,  html:'Only <b class="n">5</b> people would relocate.', fx:'rise'},
+
+  // 2. ORIGIN
+  {t0:8.0,  t1:15.6, c:'label', y:-250, html:'September 2015 · Delhi', fx:'type'},
+  {t0:8.4,  t1:11.8, c:'big',   y:-60,  html:'One seller.', fx:'letters', push:1},
+  {t0:9.7,  t1:11.8, c:'sub',   y:80,   html:'The only one in Delhi test prep, for three months.', fx:'rise'},
+  {t0:12.0, t1:15.6, c:'num',   y:-80,  html:'#1', fx:'rise', push:1},
+  {t0:12.6, t1:15.6, c:'sub',   y:70,   html:'on a floor of <b class="n">300</b> sellers.', fx:'rise'},
+  {t0:13.6, t1:15.6, c:'sub',   y:140,  html:'<b class="n">₹1.5 Cr</b> in sales in year one. First on the floor to be promoted.', fx:'rise'},
+
+  // 3. THE REFRAIN: No ___.
+  // A. No team
+  {t0:16.0, t1:23.8, c:'label', y:-270, html:'2018 · The Northeast', fx:'type'},
+  {t0:16.0, t1:23.8, c:'big',   y:-140, html:S('No team.'), fx:'cut', strikeAt:17.7},
+  {t0:18.1, t1:23.8, c:'ans',   y:-5,   html:'So he built one.', fx:'rise'},
+  {t0:19.0, t1:23.8, c:'',      y:130,  html:F('<b class="n">30</b> reps, all direct reports','<b class="n">10</b> cities from one hub','<b class="n">₹10 Cr+</b> in 9 months'), fx:'stagger'},
+  {t0:20.7, t1:23.8, c:'sub',   y:225,  html:'His hub-and-spoke model went national.', fx:'rise'},
+
+  // B. No contact
+  {t0:24.0, t1:31.2, c:'label', y:-270, html:'2020 · Lockdown', fx:'type'},
+  {t0:24.0, t1:31.2, c:'big',   y:-140, html:S('No contact.'), fx:'cut', strikeAt:25.8},
+  {t0:24.5, t1:25.8, c:'sub',   y:-20,  html:'<b class="n">₹25 Cr</b> in deals frozen on paper.', fx:'rise'},
+  {t0:26.1, t1:31.2, c:'ans',   y:-5,   html:'So he took it digital.', fx:'rise'},
+  {t0:26.9, t1:31.2, c:'',      y:130,  html:F('<b class="n">~90%</b> recovered','<b class="n">0 → 70%</b> paperless in 6 months','<b class="n">20 → 50</b> cities'), fx:'stagger'},
+
+  // C. No product manager
+  {t0:31.4, t1:38.0, c:'label', y:-270, html:'2021 · TL Pay', fx:'type'},
+  {t0:31.4, t1:38.0, c:'big',   y:-140, html:S('No product manager.'), fx:'cut', strikeAt:32.9},
+  {t0:33.2, t1:38.0, c:'ans',   y:-5,   html:'So he built the product.', fx:'rise'},
+  {t0:33.9, t1:38.0, c:'',      y:130,  html:F('Loan processing <b class="n">30 → 8</b> min','<b class="n">10,000</b> sales hours freed a month','<b class="n">2 lakh+</b> downloads'), fx:'stagger'},
+
+  // D. No cash -> the pattern breaks
+  {t0:38.2, t1:45.4, c:'label', y:-270, html:'2023 · Liquidity crunch', fx:'type'},
+  {t0:38.2, t1:45.4, c:'big',   y:-140, html:S('No cash.'), fx:'cut', strikeAt:39.6},
+  {t0:40.1, t1:45.4, c:'ans',   y:-5,   html:'So he stayed.', fx:'rise'},
+  {t0:41.4, t1:45.4, c:'',      y:130,  html:F('<b class="n">20+</b> vendors renegotiated','<b class="n">₹15 Cr</b> in concessions','<b class="n">4</b> departments led'), fx:'stagger'},
+
+  // 4. THE SCALE
+  {t0:45.8, t1:53.8, c:'label', y:-270, html:'2019 → 2023 · The engine he built', fx:'type'},
+  {t0:46.0, t1:50.2, c:'num',   y:-80,  html:'', fx:'count', count:{a:5e6, b:1.5e9, s:46.5, e:49.2, f:'inr', log:1}},
+  {t0:46.4, t1:50.2, c:'sub',   y:75,   html:'a month. From a pilot to <b class="n">35–40%</b> of BYJU&rsquo;S India sales.', fx:'rise'},
+  {t0:50.4, t1:53.8, c:'num',   y:-80,  html:'', fx:'count', count:{a:0, b:600000, s:50.6, e:52.2, f:'in'}},
+  {t0:50.9, t1:53.8, c:'sub',   y:75,   html:'families who could pay for learning over time.', fx:'rise'},
+  {t0:51.9, t1:53.8, c:'sub',   y:145,  html:'Team: <b class="n">10 → 300</b>.', fx:'rise'},
+
+  // 5. THE SILENCE
+  {t0:54.5, t1:57.5, c:'label', y:-200, html:'2024 · ISB', fx:'type'},
+  {t0:54.7, t1:57.5, c:'mid',   y:-20,  html:'<i>Then he went back to school.</i>', fx:'rise', push:1},
+  {t0:57.7, t1:60.4, c:'label', y:-200, html:'2025 · Nihilent', fx:'type'},
+  {t0:57.9, t1:60.4, c:'mid',   y:-20,  html:'The Chairman hired him out of it.', fx:'rise', push:1},
+
+  // 6. THE PRESENT
+  {t0:60.6, t1:66.9, c:'label', y:-300, html:'Now', fx:'type'},
+  {t0:60.6, t1:66.9, c:'list',  y:-170, html:'Chief of Staff, Chairman&rsquo;s and CEO&rsquo;s Office.', fx:'rise'},
+  {t0:62.0, t1:66.9, c:'list',  y:-70,  html:'Took the company into Anthropic&rsquo;s and OpenAI&rsquo;s partner programs.', fx:'rise'},
+  {t0:63.4, t1:66.9, c:'list',  y:30,   html:'Launched an AI offering: <b class="n">$2M</b> pipeline, <b class="n">$500K</b> closed.', fx:'rise'},
+  {t0:64.8, t1:66.9, c:'list',  y:130,  html:'Took a consumer AI app from <b class="n">0</b> to <b class="n">30,000</b> installs.', fx:'rise'},
+  {t0:67.1, t1:70.2, c:'mid',   y:-10,  html:'Still building what&rsquo;s missing.', fx:'letters', push:1},
+
+  // 7. END CARD
+  {t0:70.6, t1:74.6, c:'mid',   y:-150, html:'That&rsquo;s the story.', fx:'rise'},
+  {t0:71.9, t1:74.6, c:'sub',   y:-20,  html:'The numbers are in the résumé.', fx:'rise'},
+  {t0:73.1, t1:74.6, c:'ans',   y:90,   html:'<span style="color:var(--acc)">Ask for it.</span>', fx:'rise'},
+  {t0:75.0, t1:78.6, c:'name',  y:-30,  html:'RITACHIT MUKHERJEE', fx:'letters'},
+  {t0:75.8, t1:78.6, c:'label', y:50,   html:'linkedin.com/in/ritachit-mukherjee', fx:'type'},
+];
+
+// ---------------------------------------------------------------
+const clamp = x => Math.max(0, Math.min(1, x));
+const eo = x => 1 - Math.pow(1 - x, 3);           // easeOutCubic
+const ei = x => x * x * x;                          // easeInCubic
+const eio = x => x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2;
+const fmt = {
+  inr: v => v < 1e7 ? '₹' + Math.round(v / 1e5) + ' L' : '₹' + Math.round(v / 1e7) + ' Cr',
+  in:  v => Math.round(v / 1000) * 1000 === 0 ? '0' : (Math.round(v / 1000) * 1000).toLocaleString('en-IN'),
+};
+const stage = document.getElementById('stage'), glow = document.getElementById('glow');
+
+T.forEach(e => {
+  const d = document.createElement('div');
+  d.className = 'el ' + e.c;
+  if (e.fx === 'letters') {
+    // split visible text into per-character spans (keeps entities)
+    const tmp = document.createElement('div'); tmp.innerHTML = e.html;
+    const txt = tmp.textContent; const wrapI = /<i>/.test(e.html);
+    d.innerHTML = (wrapI ? '<i>' : '') + [...txt].map(ch => `<span class="ch">${ch}</span>`).join('') + (wrapI ? '</i>' : '');
+  } else if (e.fx === 'type') {
+    const tmp = document.createElement('div'); tmp.innerHTML = e.html; e.text = tmp.textContent;
+  } else d.innerHTML = e.html;
+  stage.appendChild(d); e.d = d;
+  e.chars = d.querySelectorAll('.ch'); e.kids = d.querySelectorAll('.facts span, .facts i'); e.line = d.querySelector('.line');
+});
+
+function render(t) {
+  // drifting warm glow
+  glow.style.left = (260 + 140 * Math.sin(t * 0.11)) + 'px';
+  glow.style.top = (40 + 80 * Math.cos(t * 0.07)) + 'px';
+  glow.style.opacity = (t > 54 && t < 60.4) ? 0.25 : 1;
+
+  for (const e of T) {
+    if (t < e.t0 || t > e.t1) { e.d.style.display = 'none'; continue; }
+    e.d.style.display = 'block';
+    const inD = e.fx === 'cut' ? 0.06 : 0.7, outD = 0.35;
+    const a = eo(clamp((t - e.t0) / inD));
+    const o = 1 - ei(clamp((t - (e.t1 - outD)) / outD));
+    let dy = e.y + 45, op = a * o, blur = 0, sc = 1;
+    if (e.push) sc = 1 + 0.045 * eio(clamp((t - e.t0) / (e.t1 - e.t0)));
+
+    if (e.fx === 'rise' || e.fx === 'count') { dy += (1 - a) * 34; blur = (1 - a) * 10; }
+    if (e.fx === 'cut') { sc *= 1 + 0.06 * (1 - eo(clamp((t - e.t0) / 0.5))); }
+    if (e.fx === 'letters') {
+      op = o;
+      e.chars.forEach((c, i) => {
+        const p = eo(clamp((t - e.t0 - i * 0.035) / 0.6));
+        c.style.opacity = p; c.style.transform = `translateY(${(1 - p) * 40}px)`; c.style.filter = `blur(${(1 - p) * 8}px)`;
+      });
+    }
+    if (e.fx === 'type') {
+      op = o;
+      const n = Math.floor((t - e.t0) / 0.032);
+      const done = n >= e.text.length;
+      e.d.innerHTML = e.text.slice(0, n) + ((!done || Math.floor(t * 2.2) % 2 === 0) ? '<span class="cursor"></span>' : '');
+    }
+    if (e.fx === 'stagger') {
+      op = o;
+      e.kids.forEach((k, i) => {
+        const p = eo(clamp((t - e.t0 - i * 0.14) / 0.6));
+        k.style.opacity = p; k.style.transform = `translateY(${(1 - p) * 24}px)`;
+      });
+    }
+    if (e.fx === 'count') {
+      const c = e.count, p = eio(clamp((t - c.s) / (c.e - c.s)));
+      const v = c.log ? Math.exp(Math.log(c.a) + (Math.log(c.b) - Math.log(c.a)) * p) : c.a + (c.b - c.a) * p;
+      e.d.textContent = fmt[c.f](v);
+    }
+    if (e.line) {
+      const p = eio(clamp((t - e.strikeAt) / 0.32));
+      e.line.style.width = (104 * p) + '%';
+      e.d.style.color = p > 0 ? `rgba(241,235,225,${1 - 0.6 * p})` : '';
+    }
+    e.d.style.opacity = op;
+    e.d.style.filter = blur ? `blur(${blur}px)` : 'none';
+    e.d.style.transform = `translateY(calc(-50% + ${dy}px)) scale(${sc})`;
+  }
+}
+window.render = render; window.DURATION = DURATION;
+
+// Live preview mode: open index.html in a browser (click to start with audio if score.wav exists)
+if (!navigator.webdriver) {
+  const fit = () => { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${s})`; };
+  addEventListener('resize', fit); fit();
+  const audio = new Audio('score.wav'); let start = null;
+  render(0);
+  addEventListener('click', () => {
+    audio.currentTime = 0; audio.play().catch(() => {}); start = performance.now();
+    const loop = () => { const t = (performance.now() - start) / 1000; render(Math.min(t, DURATION)); if (t < DURATION) requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  });
+}
+</script>
+</body>
+</html>
